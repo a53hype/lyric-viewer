@@ -16,8 +16,8 @@ const MAX_DURATION_MISMATCH_S = 8;
 // The shortest a word may last on screen; zero-length words flash instead of animating.
 const MIN_WORD_S = 0.08;
 
-type MuxWord = { text: string; start: number; end: number };
-type MuxLine = { text: string; start?: number; end?: number; words?: MuxWord[] | null };
+export type MuxWord = { text: string; start: number; end: number };
+export type MuxLine = { text: string; start?: number; end?: number; words?: MuxWord[] | null };
 type MuxResponse = {
   track?: { duration?: number };
   meta?: {
@@ -124,7 +124,7 @@ export function attachPunctuation(words: TimedWord[]): TimedWord[] {
 }
 
 /** Per-word timestamps into Spicy Lyrics' "Syllable" shape. */
-function toSyllable(lines: MuxLine[]): any | null {
+export function toSyllable(lines: MuxLine[]): any | null {
   const content: any[] = [];
 
   for (const line of lines) {

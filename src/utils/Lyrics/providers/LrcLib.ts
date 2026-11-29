@@ -1,5 +1,7 @@
 import Logger from "../../Logger.ts";
 import { parseLrcToLine, parsePlainToStatic } from "./Lrc.ts";
+import { toSyllable } from "./LrcMux.ts";
+import { parseLyricsfile } from "./Lyricsfile.ts";
 import type { TrackInfo } from "./types.ts";
 
 const logger = new Logger("LRCLIB");
@@ -10,6 +12,9 @@ const TIMEOUT_MS = 8000;
 const SEARCH_DURATION_TOLERANCE_S = 5;
 
 type LrcLibRecord = {
+  id?: number;
+  hasWordSync?: boolean;
+  lyricsfile?: string | null;
   trackName?: string;
   artistName?: string;
   duration?: number;
@@ -68,6 +73,8 @@ async function findRecord(track: TrackInfo): Promise<LrcLibRecord | null> {
   );
   // Prefer a synced match, then the closest duration.
   usable.sort((a, b) => {
+    const word = Number(!!b.hasWordSync) - Number(!!a.hasWordSync);
+    if (word !== 0) return word;
     const synced = Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics);
     if (synced !== 0) return synced;
     return Math.abs((a.duration ?? 0) - durationS) - Math.abs((b.duration ?? 0) - durationS);
@@ -80,6 +87,20 @@ export async function fetchFromLrcLib(track: TrackInfo): Promise<any | null> {
   if (!record || record.instrumental) return null;
 
   const durationS = record.duration ?? track.durationMs / 1000;
+
+  // Word-synced lyrics (a Lyricsfile with a time for every word). Anything unreadable falls through to the line-synced text.
+  if (record.hasWordSync) {
+    try {
+      let yaml = record.lyricsfile;
+      // A search result may leave the Lyricsfile out; the record itself has it.
+      if (!yaml && typeof record.id === "number") yaml = ((await getJson(`${BASE}/get/${record.id}`)) as LrcLibRecord | null)?.lyricsfile;
+      const lines = yaml ? parseLyricsfile(yaml) : null;
+      const word = lines ? toSyllable(lines) : null;
+      if (word && lines?.some((l) => l.words?.length)) return { ...word, source: "lrclib" };
+    } catch (error) {
+      logger.debug("LRCLIB word-synced lyrics were unusable; using the line-synced ones", error);
+    }
+  }
 
   if (record.syncedLyrics) {
     const parsed = parseLrcToLine(record.syncedLyrics, durationS);
