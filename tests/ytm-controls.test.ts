@@ -60,3 +60,8 @@ test("a SoundCloud report keeps its site, and its commands are not handed to ano
   queueYtm("shuffle");
   expect(drainYtm("soundcloud")).toEqual([{ action: "shuffle", arg: 0 }]);
 });
+
+
+test("Deezer's desktop app reports as its own site", () => {
+  expect(parseYtmState({ site: "deezer", title: "x" })!.site).toBe("deezer");
+});
