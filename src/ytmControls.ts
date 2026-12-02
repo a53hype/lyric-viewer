@@ -1,8 +1,8 @@
-// The player bar of YouTube Music, Amazon Music or SoundCloud in a browser (like, shuffle, repeat, volume, audio quality), as the viewer's browser extensions report it.
+// The player bar of YouTube Music, Amazon Music or SoundCloud in a browser, or Deezer's desktop app (like, shuffle, repeat, volume, audio quality), as the viewer's browser extensions report it.
 // The extension posts the page's state about once a second and is handed back any commands waiting for it, so nothing here
 // reaches into the browser: no debugging port is needed.
 
-export type Site = "ytm" | "amazon" | "soundcloud";
+export type Site = "ytm" | "amazon" | "soundcloud" | "deezer";
 
 export type YtmState = { /** Which extension sent it. */ site: Site; title: string; heart: boolean; shuffle: boolean; /** 0 off, 1 all, 2 one. */ repeat: number; /** 0 to 1. */ volume: number; quality?: string };
 
@@ -17,7 +17,7 @@ export function parseYtmState(body: any): YtmState | null {
   const volume = Number(body.volume);
   const quality = typeof body.quality === "string" && body.quality.length <= 140 && /^[\p{L}\p{N} .,()/+~·-]+$/u.test(body.quality) ? body.quality : undefined;
   return {
-    site: body.site === "amazon" ? "amazon" : body.site === "soundcloud" ? "soundcloud" : "ytm",
+    site: body.site === "amazon" ? "amazon" : body.site === "soundcloud" ? "soundcloud" : body.site === "deezer" ? "deezer" : "ytm",
     title: body.title,
     heart: body.like === true,
     shuffle: body.shuffle === true,
