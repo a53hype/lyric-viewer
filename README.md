@@ -140,6 +140,14 @@ on `127.0.0.1` and does the four button actions when you press them in the viewe
 If you changed `port` in `config.json`, change `3838` in the extension's `manifest.json` and `background.js` to match, then reload the extension.
 The quality line shows YouTube's nominal rate for the audio format it is playing (Opus 160 kbps, or Opus 256 kbps with Premium, for example), so it is not an exact bitrate. A format it does not know shows its codec and format number. Both extensions also read the audio the page is playing (the codec, the sample rate and bit depth where the stream's header states them, and the bitrate actually received), which is added to the line, for example `~2,320 kbps`. Measured rates are averages and can wobble a little.
 
+### Deezer desktop app: audio quality (optional)
+
+The Deezer app is a window around Deezer's web player, so the viewer can read it through Chromium's debugging port, on this PC only.
+Start Deezer from a shortcut whose **Target** ends with ` --remote-debugging-port=9222` (close Deezer completely first, including its tray
+icon). The viewer then shows the audio quality of what is playing: the format the player reports, or else the type and size of the audio
+file it downloads (an average bitrate, shown with a `~`). While Deezer is open that way, any program on this PC can control it, so use that
+shortcut only when you want this. If the quality does not show, open `http://127.0.0.1:3838/deezer/debug` and send what it says.
+
 ### Amazon Music extras (optional)
 
 The same for Amazon Music in a browser: the extension in `extension/amazon-music` adds the quality (no like, shuffle or repeat buttons): Amazon's label
