@@ -11,6 +11,7 @@ import { spotifyCanvas, spotifyDo, spotifyQuality, type SpotifyCanvas } from "./
 import { findSpotifyCanvas } from "./canvas.ts";
 import { animatedCover, motionFile, rangeFile } from "./motion.ts";
 import { imageSize } from "./imageSize.ts";
+import { deezerArtCandidates, deezerArtFor, deezerDebug, startDeezer } from "./deezer.ts";
 import { acceptYtmState, drainYtm, queueYtm, sameSong, ytmNow } from "./ytmControls.ts";
 import { readSettings, writeSettings } from "./settings.ts";
 import { scanMusic, startMusicIndex } from "./local.ts";
@@ -32,7 +33,7 @@ let media: Media = { none: true };
 /** What Windows reports, what VLC reports, and Spotify's streaming quality (when its debugger port is open). */
 let smtcMedia: Media = { none: true };
 /** Windows' name for a browser playing the song. */
-const BROWSER_APP = /chrome|edge|firefox|brave|opera|vivaldi|arc/i;
+const BROWSER_APP = /chrome|edge|firefox|brave|opera|vivaldi|arc|deezer/i;
 let vlcNow: Media | null = null;
 let spotifyQualityText: string | null = null;
 /** Legacy Canvas/player controls read from Spotify Desktop, used only as a fallback for Canvas. */
@@ -95,8 +96,8 @@ function recompute(): void {
   // YouTube Music in a browser: its own like, shuffle, repeat, volume and audio quality, from the viewer's browser extension.
   const ytm = ytmNow();
   if (!picked.none && ytm && BROWSER_APP.test(picked.app ?? "") && sameSong(ytm, picked.title)) {
-    // Amazon Music: only the quality is shown (its like, shuffle and repeat buttons could not be read reliably).
-    const controls = ytm.site === "amazon" ? {} : { spotify: { heart: ytm.heart, shuffle: ytm.shuffle, repeat: ytm.repeat, volume: ytm.volume } };
+    // Amazon Music and Deezer: only the quality is shown (its like, shuffle and repeat buttons could not be read reliably).
+    const controls = ytm.site === "amazon" || ytm.site === "deezer" ? {} : { spotify: { heart: ytm.heart, shuffle: ytm.shuffle, repeat: ytm.repeat, volume: ytm.volume } };
     picked = { ...picked, ...controls, ...(ytm.quality ? { quality: ytm.quality } : {}) };
   }
 
@@ -280,6 +281,13 @@ async function coverFor(key: string, videoSong = false): Promise<Response> {
   // thumbnail, then Apple's. Anything else (SoundCloud, YouTube, files) shows the cover its own player has, since a
   // search by title can land on another song's cover; search covers are the fallback.
   const fromSpotify = /spotify/i.test(media.app ?? "");
+  // Deezer's desktop app: the cover its own player shows, asked of Deezer's image host at full size.
+  if (!videoSong && /deezer/i.test(media.app ?? "") && current?.key === key) {
+    for (const url of deezerArtCandidates(deezerArtFor(media.title))) {
+      const hit = await fetchCover(url);
+      if (hit) return new Response(hit.bytes, { headers: headers(hit.type) });
+    }
+  }
   // A video file has no cover of its own (its artwork is a frame of the video): only the catalogues' covers count.
   const order = videoSong
     ? [fromUrl("apple"), fromUrl("spotify")]
@@ -316,14 +324,19 @@ async function coverFor(key: string, videoSong = false): Promise<Response> {
 async function remoteCover(key: string, kind: "spotify" | "apple" | "ytm"): Promise<{ type: string; bytes: Uint8Array } | null> {
   const search = searchByKey(key);
   const url = kind === "spotify" ? search?.spotifyCover : kind === "ytm" ? search?.ytmCover : search?.cover;
-  if (!url?.startsWith("https://")) return null;
+  return url ? fetchCover(url) : null;
+}
+
+async function fetchCover(url: string): Promise<{ type: string; bytes: Uint8Array } | null> {
+  if (!url.startsWith("https://")) return null;
   const have = covers.get(url);
   if (have) return have;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
+    const type = res.headers.get("content-type") ?? "image/jpeg";
+    if (res.ok && /^image\//i.test(type)) {
       const bytes = new Uint8Array(await res.arrayBuffer());
-      const result = { type: res.headers.get("content-type") ?? "image/jpeg", bytes };
+      const result = { type, bytes };
       covers.set(url, result);
       if (covers.size > 60) covers.delete(covers.keys().next().value as string);
       return result;
@@ -372,6 +385,8 @@ const MIME: Record<string, string> = {
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+startDeezer(() => recompute(), () => (smtcMedia.none ? 0 : (smtcMedia.durationMs ?? 0) / 1000));
+
 const server = Bun.serve({
   hostname: HOST,
   port: PORT,
@@ -384,6 +399,8 @@ const server = Bun.serve({
     const ownHosts = [`${HOST}:${PORT}`, `localhost:${PORT}`];
     if (!ownHosts.includes(req.headers.get("host") ?? "")) return new Response("", { status: 403 });
     const origin = req.headers.get("origin");
+    // What the Deezer connector sees (see src/deezer.ts), for when its audio quality does not show.
+    if (url.pathname === "/deezer/debug" && req.method === "GET") return new Response(deezerDebug(), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     // The one exception: the viewer's own browser extension reports YouTube Music's player state. A browser sets an extension's
     // Origin itself, so a website cannot pass for it.
     if (url.pathname === "/ytm/state" && req.method === "POST" && /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(origin ?? "")) {
