@@ -253,7 +253,7 @@ async function lyricsForVideo(track: TrackInfo, video: VideoCandidate, jwt: stri
       return;
     }
     if (type !== "provider" || typeof data?.provider !== "string") return;
-    const candidate = parseProvider(data.provider, data.results, track.durationMs);
+    const candidate = parseProvider(data.provider, data.results, durationMs);
     if (candidate && (!best || betterThan(candidate, best))) best = candidate;
   };
 
