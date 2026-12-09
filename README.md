@@ -55,8 +55,8 @@ Electron, builds the page, creates your `config.json` and puts a **Lyrics Viewer
 If you prefer to do it by hand, or something goes wrong, the steps are below.
 
 1. **Get the files.** Either click the green **Code** button on this page → **Download ZIP**, and extract it somewhere you will keep it
-   (for example `C:\Apps`). The ZIP extracts to a folder called `lyric-viewer-main`, so you get `C:\Apps\lyric-viewer-main`. Or, if you have
-   Git: `git clone https://github.com/yendumont/lyric-viewer.git` (that makes a folder called `lyric-viewer` instead).
+   (for example `C:\Apps`). The ZIP extracts to a folder called `lyric-viewer-feature-betterlyrics-integration`, so you get `C:\Apps\lyric-viewer-feature-betterlyrics-integration`. Or, if you have
+   Git: `git clone --branch feature/betterlyrics-integration https://github.com/a53hype/lyric-viewer.git` (that makes a folder called `lyric-viewer` instead).
 
 2. **Install Bun** (once). Open PowerShell and run:
 
@@ -69,7 +69,7 @@ If you prefer to do it by hand, or something goes wrong, the steps are below.
 3. **Install the app's packages.** In PowerShell, go to the folder from step 1 and run:
 
    ```powershell
-   cd C:\Apps\lyric-viewer-main
+   cd C:\Apps\lyric-viewer-feature-betterlyrics-integration
    bun install
    copy config.example.json config.json
    ```
@@ -90,7 +90,7 @@ It works without API keys: free sources are available immediately, and Better Ly
 1. **Close the app.**
 2. **Get the new files.** Download the ZIP again (Code → Download ZIP) and extract it somewhere temporary. If you installed with Git, run
    `git pull` in the app folder instead and skip to step 4.
-3. **Copy them over your old folder.** Select everything inside the new `lyric-viewer-main` folder and paste it into your existing app
+3. **Copy them over your old folder.** Select everything inside the new `lyric-viewer-feature-betterlyrics-integration` folder and paste it into your existing app
    folder, choosing "Replace the files in the destination". Your `config.json` (your keys) and `data` folder (caches, saved lyrics and
    your picture settings) are not in the ZIP, so they are kept.
 4. **Rebuild: double-click `Setup.cmd` again.** It is safe to run again: it reinstalls the packages, downloads a newer Electron if the version changed, rebuilds
