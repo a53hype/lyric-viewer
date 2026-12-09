@@ -76,7 +76,7 @@ void _everyProviderIsOrdered;
 export const DEFAULT_ORDER: LyricsProviderId[] = [...ORDER];
 
 export const PROVIDER_LABELS: Record<LyricsProviderId, string> = {
-  spicy: "Spicy Lyrics",
+  spicy: "Better Lyrics",
   ...(Object.fromEntries(
     Object.entries(PROVIDER_META).map(([id, meta]) => [id, meta.label])
   ) as Record<ExternalProviderId, string>),
