@@ -15,10 +15,10 @@ animated background.
 ## Features
 
 - **Follows what is playing.** Windows' media controls, VLC (through its web interface) and, optionally, Spotify's own player state.
-- **Every source at once.** Spicy Lyrics (your developer key), LRCLIB, Unison, lrc.red, LRCMux, NetEase, QQ Music, KuGou, Kuwo, Deezer,
+- **Every source at once.** Better Lyrics (including Spicy Lyrics), LRCLIB, Unison, lrc.red, LRCMux, NetEase, QQ Music, KuGou, Kuwo, Deezer,
   AMLL TTML DB, BiniLyrics, YouTube Music, Genius, Musixmatch (your own token), plus lyrics stored inside your music files. The
-  best-synced result is shown (word, then line, then plain); pin another source per song, or change the order, in the settings.
-- **Lyrics cache.** Online results are kept for a few days so a replayed song is not searched again. Spicy Lyrics' answers, lyrics from
+  best-synced result is shown (syllable, then word, line and plain); pin another source per song, or change the order, in the settings.
+- **Lyrics cache.** Online results are kept for a few days so a replayed song is not searched again. Better Lyrics aggregator answers, lyrics from
   your own files and errors are never kept.
 - **Lyrics manager.** Spicy Lyrics' Local Lyrics DB: upload a `.ttml` for the song on screen (save it or use it once), search, download
   and delete. Saved lyrics win over every source.
@@ -80,7 +80,7 @@ If you prefer to do it by hand, or something goes wrong, the steps are below.
 4. **Start it** by double-clicking `start.cmd` in that folder. The very first start downloads Electron (about 100 MB) and builds the page, which takes a minute before the window appears. Later starts are quick. It opens its own window; closing the window stops everything. To get a shortcut: right-click `start.cmd` → Show more
    options → Send to → Desktop (create shortcut), and pin that if you like.
 
-It works straight away with no keys: it finds lyrics from the free sources. Add your keys and other settings afterwards (next section).
+It works without API keys: free sources are available immediately, and Better Lyrics asks for a one-time Cloudflare check on first launch.
 
 **If the window says it could not start:** check that Bun is installed (open a new PowerShell and run `bun --version`), and run
 `bun install` again. To see the error, run `bun run src/server.ts` in the app folder and read what it prints.
@@ -116,10 +116,7 @@ extract the ZIP into a fresh folder, copy only your `config.json` and `data` fol
 Open the settings window with the comma key (or the S menu → Settings). Everything below is also in `config.json`, which holds your
 keys: never share or commit it (it is in `.gitignore`).
 
-- **Spicy Lyrics key** (`spicyApiKey`): for Spicy Lyrics' own lyrics. Go to the [Spicy Lyrics developer dashboard](https://developers.spicylyrics.org/dashboard),
-  create an application there, and copy its secret key into the settings window (Keys and tokens) or into `config.json`. The key is
-  only ever sent to Spicy Lyrics' API. Without it that source is skipped and the other sources still work. The song is found with Spicy Lyrics' own
-  search (title, artist, album and length), so Spotify does not have to be open; the Spotify lookups below are the fallback when that search finds nothing.
+- **Better Lyrics connection**: on the first launch, complete the Cloudflare Turnstile challenge shown by the app. Better Lyrics issues a short-lived JWT which is kept locally in `data/betterlyrics-session.json`; it is never sent to the page or stored in `config.json`. The app automatically searches YouTube Music for a matching video ID and asks Better Lyrics' aggregator for Spicy syllable timing plus other available word-, line- and plain-synced providers. Reconnect from Settings when the session expires. No Spicy Lyrics developer key is needed.
 - **Musixmatch token** (`musixmatchToken`): your own; without it Musixmatch is skipped.
 - **Gemini key** (`geminiApiKey`, `translateTo`, `geminiModel`): for translation. The lyrics of the song on screen are sent to Google's
   Gemini API with your key, nothing else is. The key stays in your config.json: the app's page never receives it, and translation requests go through the local server, which adds it.

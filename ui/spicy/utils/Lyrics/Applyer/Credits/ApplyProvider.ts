@@ -1,4 +1,4 @@
-﻿import { PROVIDER_META } from "../../providers/registry.ts";
+import { PROVIDER_META } from "../../providers/registry.ts";
 
 // What a payload's `source` says, and the name to credit. The built-in sources are
 // Spicy's own; every other provider comes from the registry, so a new one is credited
@@ -9,6 +9,7 @@ const ProviderMap: [string, string][] = (
     ["spt", "Spotify"],
     ["aml", "Apple Music"],
     ["spl", "Spicy Lyrics"],
+    ["golyrics", "GoLyrics"],
     ["ldb", "Local DB"],
     ["embedded", "the song's own tags"],
     ...Object.values(PROVIDER_META).map((meta): [string, string] => [meta.creditKey, meta.label]),

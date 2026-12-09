@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import type { Outcome } from "./lookup.ts";
 
 // Lyrics found by the online sources are kept on this PC for a few days, so a song played again is not searched
-// again. Not kept: Spicy Lyrics' answers (its terms: not stored), lyrics from the song's own file (read fresh), and
+// again. Not kept: Better Lyrics aggregator answers (they may contain Spicy Lyrics material), lyrics from the song's own file (read fresh), and
 // errors. A source that had nothing is remembered for a shorter time, since lyrics get added.
 
 const FILE = fileURLToPath(new URL("../data/lyrics-cache.json", import.meta.url));

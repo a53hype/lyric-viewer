@@ -1,4 +1,4 @@
-import { createTooltip } from "../../../tooltip.ts";
+﻿import { createTooltip } from "../../../tooltip.ts";
 import { IsPIP } from "../../../../components/Utils/PopupLyrics.ts";
 import { ApplyUnisonCredit } from "./ApplyUnisonCredit.ts";
 
@@ -19,10 +19,32 @@ export function CleanUpIsByCommunity() {
   madeTippys.clear();
 }
 
-function openProfile(userId: string | undefined) {
-  if (!userId) return;
-  const url = `https://spicylyrics.org/uid/${encodeURIComponent(userId)}`;
-  globalThis.open?.(url, "_blank", "noopener,noreferrer");
+function openProfile(userId: unknown, profileUrl?: unknown) {
+  let url: string | null = null;
+
+  // Better Lyrics exposes Spicy contributor links as full URLs (username + URL),
+  // not the legacy numeric/string profile ID expected by the original viewer.
+  // Only allow HTTPS links on spicylyrics.org or one of its subdomains.
+  if (typeof profileUrl === "string" && profileUrl.trim()) {
+    try {
+      const candidate = new URL(profileUrl.trim());
+      const host = candidate.hostname.toLowerCase();
+      const trustedHost = host === "spicylyrics.org" || host.endsWith(".spicylyrics.org");
+      if (candidate.protocol === "https:" && trustedHost) {
+        url = candidate.href;
+      }
+    } catch {
+      // Ignore malformed attribution URLs and try the legacy user ID below.
+    }
+  }
+
+  // Keep compatibility with the original Spicy Lyrics response format.
+  if (!url && (typeof userId === "string" || typeof userId === "number")) {
+    const id = String(userId).trim();
+    if (id) url = `https://spicylyrics.org/uid/${encodeURIComponent(id)}`;
+  }
+
+  if (url) globalThis.open?.(url, "_blank", "noopener,noreferrer");
 }
 
 export function ApplyIsByCommunity(data: any, LyricsContainer: HTMLElement): void {
@@ -137,7 +159,7 @@ export function ApplyIsByCommunity(data: any, LyricsContainer: HTMLElement): voi
     uploaderSpan.addEventListener(
       "click",
       () => {
-        openProfile(data.TTMLUploadMetadata?.Uploader?.id);
+        openProfile(data.TTMLUploadMetadata?.Uploader?.id, data.TTMLUploadMetadata?.Uploader?.url);
         if (IsPIP) {
           globalThis.focus();
         }
@@ -159,7 +181,7 @@ export function ApplyIsByCommunity(data: any, LyricsContainer: HTMLElement): voi
     makerSpan.addEventListener(
       "click",
       () => {
-        openProfile(data.TTMLUploadMetadata?.Maker?.id);
+        openProfile(data.TTMLUploadMetadata?.Maker?.id, data.TTMLUploadMetadata?.Maker?.url);
         if (IsPIP) {
           globalThis.focus();
         }

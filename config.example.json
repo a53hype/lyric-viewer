@@ -1,5 +1,4 @@
 {
-  "spicyApiKey": "",
   "spotifyClientId": "",
   "spotifyClientSecret": "",
   "musixmatchToken": "",
@@ -9,13 +8,7 @@
   "geniusFavoriteArtists": [],
   "geniusLooseSearch": true,
   "geniusEagerMatch": true,
-  "lineMeaningsFrom": "everyone",
   "wordSync": "hand",
   "preferBestSync": true,
-  "order": [],
-  "disabled": [],
-  "musicFolders": [],
-  "vlcPort": 8080,
-  "vlcPassword": "",
   "port": 3838
 }

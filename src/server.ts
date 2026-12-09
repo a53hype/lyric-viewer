@@ -16,6 +16,7 @@ import { acceptYtmState, drainYtm, queueYtm, sameSong, ytmNow } from "./ytmContr
 import { readSettings, writeSettings } from "./settings.ts";
 import { scanMusic, startMusicIndex } from "./local.ts";
 import { vlcArt, vlcCommand, vlcCurrentPath, vlcMedia } from "./vlc.ts";
+import { connectBetterLyrics, betterLyricsStatus, disconnectBetterLyrics } from "./betterLyrics.ts";
 
 // Lyrics Viewer (#Hype): shows synced lyrics for whatever Windows says is playing, in Spicy Lyrics' style.
 // Personal use only (see README.txt). Everything runs on this PC; the page is only served to it.
@@ -434,6 +435,25 @@ const server = Bun.serve({
       return lyrics ? json(lyrics) : json({ error: "none" }, 404);
     }
 
+    if (url.pathname === "/api/betterlyrics/status" && req.method === "GET") {
+      return json(betterLyricsStatus());
+    }
+
+    if (url.pathname === "/api/betterlyrics/connect" && req.method === "POST") {
+      const body: any = await req.json().catch(() => ({}));
+      try {
+        const session = await connectBetterLyrics(String(body.token ?? ""));
+        broadcast();
+        return json({ ok: true, expiresAt: session.expiresAt });
+      } catch (error) {
+        return json({ error: error instanceof Error ? error.message : String(error) }, 400);
+      }
+    }
+
+    if (url.pathname === "/api/betterlyrics/disconnect" && req.method === "POST") {
+      disconnectBetterLyrics();
+      return json({ ok: true });
+    }
     if (url.pathname === "/api/config") {
       if (req.method === "POST") {
         const body: any = await req.json().catch(() => ({}));

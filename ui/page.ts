@@ -42,6 +42,7 @@ import { fetchCover, tidy } from "./cover.ts";
 import { initMenu, refreshMenu } from "./menu.ts";
 import { applyServerOffset } from "./offset.ts";
 import { rawPositionMs, uriOf, viewer, type Media, type Prefs, type Search } from "./state.ts";
+import { ensureBetterLyricsConnection } from "./settings.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector);
 
@@ -172,7 +173,7 @@ function paintMeta(): void {
     setTimeout(() => Global.Event.evoke("page:open", { cardMode: false }), 0);
   }
   // A video in VLC shown as the background: its cover is looked up (when the experiment is on) instead of taken from the player.
-  const videoLookup = !!media.video && isExperimentEnabled("liveBackground") && isExperimentEnabled("videoSongCover");
+  const videoLookup = !!media.video?.src && isExperimentEnabled("liveBackground") && isExperimentEnabled("videoSongCover");
   const stamp = `${key}|${media.cover || ""}|${search?.track ? 1 : 0}|${videoLookup ? "v" : ""}`;
   if (key && stamp !== shownCover) {
     shownCover = stamp;
@@ -361,6 +362,7 @@ async function loadInit(): Promise<void> {
 
 async function startExtras(): Promise<void> {
   await loadInit();
+  void ensureBetterLyricsConnection();
   window.addEventListener("lv:config", () => void loadInit());
   // Line meanings (Genius's explanations, the small "i" next to lines) start on, as in Spicy Lyrics here; the S menu turns them off.
   if (localStorage.getItem("lineMeaningsOn") !== "1") {

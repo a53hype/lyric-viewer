@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
 import { WORKER_BASE } from "./shim.ts";
 import { safeUrl, type Credit } from "./credit.ts";
-import { fetchFromSpicy, findSpicyIds } from "./spicy.ts";
+import { fetchFromBetterLyrics, betterLyricsStatus } from "./betterLyrics.ts";
 import { fetchFromAmllTtmlDb } from "./utils/Lyrics/providers/AmllTtmlDb.ts";
 import { fetchFromBiniLyrics } from "./utils/Lyrics/providers/BiniLyrics.ts";
 import { fetchFromDeezer } from "./utils/Lyrics/providers/Deezer.ts";
@@ -25,15 +25,13 @@ export type Config = {
   port?: number;
   /** Your own Musixmatch user token (Musixmatch finds nothing without one). */
   musixmatchToken?: string;
-  /** Your Spicy Lyrics developer secret key (sl_sk_...). The SPICY_LYRICS_SECRET_KEY environment variable works too. */
-  spicyApiKey?: string;
   /** Genius: real artists whose songs are listed under a different name. */
   geniusFavoriteArtists?: string[];
   geniusLooseSearch?: boolean;
   geniusEagerMatch?: boolean;
   /** lrc.red and BiniLyrics word sync: "hand" (hand-timed only), "all" or "off". */
   wordSync?: "hand" | "all" | "off";
-  /** Your own Spotify app (developer.spotify.com, free): lets the viewer find the playing song on Spotify for Spicy Lyrics. */
+  /** Your own Spotify app (developer.spotify.com, free): optional Spotify catalogue lookup credentials. */
   spotifyClientId?: string;
   spotifyClientSecret?: string;
   /** Sources in the order they are preferred (ids as in the source menu). */
@@ -42,7 +40,7 @@ export type Config = {
   musicFolders?: string[];
   /** Source ids that are not used at all (switched off). */
   disabled?: string[];
-  /** Show the best-synced lyrics found (word over line over plain), not just the first source that has any. Default true. */
+  /** Show the best-synced lyrics found (syllable over word over line over plain), not just the first source that has any. Default true. */
   preferBestSync?: boolean;
   /** Whose Genius explanations to show: "artist", "editors" or "everyone" (default). */
   lineMeaningsFrom?: string;
@@ -86,10 +84,10 @@ export type Outcome = {
   label: string;
   state: "found" | "none" | "error" | "skipped";
   /** "word", "line" or "none" (plain text) when found. */
-  sync?: "word" | "line" | "none";
+  sync?: "syllable" | "word" | "line" | "none";
   lines?: number;
   detail?: string;
-  /** Who the lyrics are credited to (Spicy Lyrics and Unison), shown with them and saved in the file. */
+  /** Who the lyrics are credited to (Better Lyrics and Unison), shown with them and saved in the file. */
   credit?: Credit;
   lyrics?: any;
 };
@@ -103,46 +101,19 @@ export const ALL_IDS = ["embedded", "spicy", ...(Object.keys(PROVIDER_META) as E
 export async function lookupOne(id: (typeof ALL_IDS)[number], track: TrackInfo): Promise<Outcome> {
   // Lyrics inside a local file are found by the engine (see local.ts); this source has nothing to ask on its own.
   if (id === "embedded") return { id, label: "Embedded lyrics", state: "skipped", detail: "Only for songs that are files on this PC" };
-  const label = id === "spicy" ? "Spicy Lyrics" : PROVIDER_META[id].label;
-  const spicyKey = (config.spicyApiKey || process.env.SPICY_LYRICS_SECRET_KEY || "").trim();
-  if (id === "spicy" && !spicyKey) {
-    return { id, label, state: "skipped", detail: "Needs your Spicy Lyrics key (Settings > Keys). Get one at developers.spicylyrics.org/dashboard" };
-  }
+  const label = id === "spicy" ? "Better Lyrics" : PROVIDER_META[id].label;
   if (id === "musixmatch" && !config.musixmatchToken) {
     return { id, label, state: "skipped", detail: "Needs your own token in config.json" };
   }
   try {
     if (id === "spicy") {
-      // Spicy Lyrics' own search finds the song first, so Spotify need not be open or have it. The Spotify ids found
-      // for the song (the running Spotify, your Spotify app, or MetaBrainz) come after, for songs the search misses.
-      let searchError: unknown = null;
-      let found: string[] = [];
-      try {
-        found = await findSpicyIds(track, spicyKey);
-      } catch (error) {
-        searchError = error;
+      if (!betterLyricsStatus().connected) {
+        return { id, label, state: "skipped", detail: "Connect Better Lyrics once in Settings; its Cloudflare session is kept on this PC." };
       }
-      const known = track.spotifyIds?.length ? track.spotifyIds : track.spotifyId ? [track.spotifyId] : [];
-      const ids = [...new Set([...found, ...known])].slice(0, 5);
-      // Keep the exact Spotify IDs discovered by Spicy Lyrics on the resolved track itself.
-      // The independent Canvas lookup uses the same IDs, without making a second track-search request.
-      if (ids.length > 0) {
-        track.spotifyIds = ids;
-        if (!track.spotifyId) track.spotifyId = ids[0];
-      }
-      if (ids.length === 0) {
-        if (searchError) throw searchError;
-        return { id, label, state: "none", detail: "Spicy Lyrics has no exact match for this song" };
-      }
-      // A song can have several Spotify ids (one per release); the first one Spicy Lyrics has lyrics for wins.
-      let answer = null;
-      for (const spotifyId of ids) {
-        answer = await fetchFromSpicy({ ...track, spotifyId }, spicyKey);
-        if (answer) break;
-      }
-      if (!answer) return { id, label, state: "none" };
-      const { lyrics, credit } = answer;
-      return { id, label, state: "found", sync: SYNC[lyrics.Type], lines: countLines(lyrics), credit, lyrics };
+      const answer = await fetchFromBetterLyrics(track);
+      if (!answer) return { id, label, state: "none", detail: "Better Lyrics did not find usable lyrics for this recording" };
+      const { lyrics, credit, sync } = answer;
+      return { id, label, state: "found", sync, lines: countLines(lyrics), credit, lyrics };
     }
     const lyrics = await fetchers[id](track);
     if (!lyrics?.Type) return { id, label, state: "none" };

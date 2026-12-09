@@ -87,6 +87,81 @@ function secretField(name: string, isSet: boolean, apply: (body: Record<string, 
   return wrap;
 }
 
+const BETTER_LYRICS_ORIGIN = "https://lyrics.api.dacubeking.com";
+let betterLyricsChallenge: HTMLElement | null = null;
+
+/** Shows Better Lyrics' own Cloudflare challenge. The JWT never enters the renderer. */
+export function openBetterLyricsChallenge(): void {
+  if (betterLyricsChallenge) return;
+  const overlay = el("div", "st-overlay");
+  const panel = el("div", "st-panel");
+  panel.style.maxWidth = "440px";
+  panel.style.maxHeight = "320px";
+  const heading = el("div", "st-head");
+  heading.append(el("h2", "", "Connect Better Lyrics"));
+  const close = el("button", "st-close", "×");
+  close.type = "button";
+  heading.append(close);
+  const note = el("p", "st-note", "Complete Cloudflare verification below. Better Lyrics will then keep a short-lived session on this PC; no Spicy Lyrics developer key is needed.");
+  const iframe = el("iframe");
+  iframe.src = `${BETTER_LYRICS_ORIGIN}/challenge`;
+  iframe.title = "Better Lyrics Cloudflare verification";
+  iframe.referrerPolicy = "strict-origin-when-cross-origin";
+  iframe.style.width = "100%";
+  iframe.style.height = "110px";
+  iframe.style.border = "0";
+  iframe.style.background = "transparent";
+  const status = el("p", "st-note", "Waiting for verification…");
+  panel.append(heading, note, iframe, status);
+  overlay.append(panel);
+  document.body.append(overlay);
+  betterLyricsChallenge = overlay;
+
+  const closeChallenge = () => {
+    window.removeEventListener("message", onMessage);
+    overlay.remove();
+    betterLyricsChallenge = null;
+  };
+  close.onclick = closeChallenge;
+  overlay.addEventListener("mousedown", (event) => {
+    if (event.target === overlay) closeChallenge();
+  });
+
+  const onMessage = async (event: MessageEvent) => {
+    if (event.origin !== BETTER_LYRICS_ORIGIN || event.source !== iframe.contentWindow) return;
+    if (!event.data || event.data.type !== "turnstile-token" || typeof event.data.token !== "string") return;
+    status.textContent = "Verifying with Better Lyrics…";
+    try {
+      const response = await fetch("/api/betterlyrics/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: event.data.token }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Verification failed (${response.status})`);
+      status.textContent = "Connected. Refreshing the current song…";
+      await fetch("/api/recheck", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      window.dispatchEvent(new Event("lv:config"));
+      closeChallenge();
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+    }
+  };
+  window.addEventListener("message", onMessage);
+}
+
+/** First-run prompt; closing it leaves the manual Connect button available in Settings. */
+export async function ensureBetterLyricsConnection(): Promise<void> {
+  try {
+    const response = await fetch("/api/betterlyrics/status");
+    const status = await response.json();
+    if (status.connected || sessionStorage.getItem("betterLyricsPrompted") === "1") return;
+    sessionStorage.setItem("betterLyricsPrompted", "1");
+    setTimeout(() => openBetterLyricsChallenge(), 1200);
+  } catch {
+    // The main viewer can still open; the connection can be retried from Settings.
+  }
+}
 export async function openSettings(onChanged: () => void): Promise<void> {
   if (overlay) return;
   overlay = el("div", "st-overlay");
@@ -149,13 +224,33 @@ export async function openSettings(onChanged: () => void): Promise<void> {
       list.append(item);
     });
     panel.append(list);
-    panel.append(row("Prefer best sync", "Show word sync over line sync over unsynced; off uses the first source that has lyrics.", toggle(v.preferBestSync, (on) => void apply({ preferBestSync: on }, false))));
+    panel.append(row("Prefer best sync", "Show syllable sync over word sync over line sync over unsynced; off uses the first source that has lyrics.", toggle(v.preferBestSync, (on) => void apply({ preferBestSync: on }, false))));
     panel.append(row("lrc.red / BiniLyrics word sync", "Hand-timed only keeps word sync where a person timed it.", select(v.wordSync, [["hand", "Hand-timed only"], ["all", "All word sync"], ["off", "No word sync"]], (x) => void apply({ wordSync: x }, false))));
 
-    // ── Keys ──
-    panel.append(el("h3", "", "Keys and tokens"));
-    panel.append(el("p", "st-note", "Kept in config.json on this PC and only sent to the service they are for."));
-    panel.append(row("Spicy Lyrics key", "Your developer key.", secretField("spicyApiKey", data.secrets.spicyApiKey, apply, "paste your key")));
+    // ── Better Lyrics connection ──
+    panel.append(el("h3", "", "Better Lyrics"));
+    panel.append(el("p", "st-note", "Provides Spicy syllable timing plus word-, line- and plain-synced alternatives through Better Lyrics. A one-time Cloudflare check is required; no personal Spicy API key is used."));
+    const betterStatus = el("p", "st-note", "Checking connection…");
+    const betterConnect = el("button", "st-small", "Connect / reconnect");
+    betterConnect.type = "button";
+    betterConnect.onclick = () => openBetterLyricsChallenge();
+    const betterDisconnect = el("button", "st-small", "Disconnect");
+    betterDisconnect.type = "button";
+    betterDisconnect.onclick = async () => {
+      await fetch("/api/betterlyrics/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      betterStatus.textContent = "Not connected. Connect to use Better Lyrics.";
+    };
+    const betterActions = el("div", "st-secret");
+    betterActions.append(betterConnect, betterDisconnect);
+    panel.append(betterStatus, betterActions);
+    void fetch("/api/betterlyrics/status").then(r => r.json()).then(status => {
+      betterStatus.textContent = status.connected
+        ? `Connected${status.expiresAt ? ` · session expires ${new Date(status.expiresAt).toLocaleString()}` : ""}`
+        : "Not connected. The first-run challenge can also be reopened here.";
+    }).catch(() => { betterStatus.textContent = "Could not check the Better Lyrics connection."; });
+
+    // ── Other keys ──
+    panel.append(el("h3", "", "Other keys and tokens"));
     panel.append(row("Gemini API key", "For translation (aistudio.google.com).", secretField("geminiApiKey", data.secrets.geminiApiKey, apply, "paste your key")));
     panel.append(row("Musixmatch token", "Your own user token; without it Musixmatch is skipped.", secretField("musixmatchToken", data.secrets.musixmatchToken, apply, "paste your token")));
     panel.append(row("VLC web password", "For VLC (see the README); VLC needs its web interface on.", secretField("vlcPassword", data.secrets.vlcPassword, apply, "VLC's Lua HTTP password")));

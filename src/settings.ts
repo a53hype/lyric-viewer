@@ -10,7 +10,7 @@ import type { LyricsProviderId } from "./utils/Lyrics/providers/registry.ts";
 
 const CONFIG_FILE = fileURLToPath(new URL("../config.json", import.meta.url));
 
-const SECRETS = ["spicyApiKey", "musixmatchToken", "geminiApiKey", "vlcPassword", "spotifyClientSecret"] as const;
+const SECRETS = ["musixmatchToken", "geminiApiKey", "vlcPassword", "spotifyClientSecret"] as const;
 
 type Kind = "string" | "bool" | "number" | "list" | "choice";
 const FIELDS: Record<string, { kind: Kind; choices?: string[] }> = {

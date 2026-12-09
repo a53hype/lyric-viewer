@@ -60,7 +60,7 @@ function fill(): void {
     menu.append(auto);
     for (const source of search.sources) {
       const button = el("button", search.pinned === source.id ? "on" : "");
-      const sync = source.sync === "word" ? "word" : source.sync === "line" ? "line" : source.sync === "none" ? "unsynced" : "";
+      const sync = source.sync === "syllable" ? "syllable" : source.sync === "word" ? "word" : source.sync === "line" ? "line" : source.sync === "none" ? "unsynced" : "";
       const hint =
         source.state === "found" ? `${sync}${source.lines ? ` · ${source.lines} lines` : ""}` :
         source.state === "searching" ? "searching…" :

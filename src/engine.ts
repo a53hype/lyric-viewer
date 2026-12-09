@@ -35,14 +35,14 @@ export type Media = {
   /** The song's Spotify Canvas, when Spotify is the player and its debugger port is open. */
   canvas?: { url: string; type: string };
   /** VLC is playing a video file (the server can hand it to the page, see /videofile). */
-  video?: boolean | { src: string };
+  video?: boolean | { src?: string; /** A YouTube video id (shown with YouTube's own embedded player). */ youtube?: string };
   /** Spotify's own heart / shuffle / repeat (0 off, 1 all, 2 one) / volume (0 to 1), when its debugger port is open. */
   spotify?: { heart: boolean; shuffle: boolean; repeat: number; volume: number };
   at?: number;
 };
 
 type Id = (typeof ALL_IDS)[number];
-const RANK: Record<string, number> = { word: 3, line: 2, none: 1 };
+const RANK: Record<string, number> = { syllable: 4, word: 3, line: 2, none: 1 };
 
 const PICKS_FILE = fileURLToPath(new URL("../data/picks.json", import.meta.url));
 const picks: Record<string, Id> = existsSync(PICKS_FILE) ? JSON.parse(readFileSync(PICKS_FILE, "utf8")) : {};
