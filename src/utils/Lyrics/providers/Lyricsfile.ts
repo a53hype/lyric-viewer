@@ -15,6 +15,7 @@ export function parseLyricsfile(yaml: string): MuxLine[] | null {
   let line: any = null;
   let word: any = null;
   let inWords = false;
+  let wordDash = -1;
 
   for (const row of rows) {
     if (row.trim() === "" || row.trim().startsWith("#")) continue;
@@ -39,15 +40,21 @@ export function parseLyricsfile(yaml: string): MuxLine[] | null {
         assign(line, item[2], item[3]);
       } else if (line && inWords) {
         word = {};
+        wordDash = indent;
         line.words.push(word);
         assign(word, item[2], item[3]);
       } else return null;
     } else if (key) {
+      // A key belongs to the word only when it sits deeper than that word's own "- " (a line's start_ms and end_ms can come after its
+      // words list, at the line's depth, and must not be taken for the last word's).
       if (key[2] === "words") {
         inWords = true;
         word = null;
-      } else if (word) assign(word, key[2], key[3]);
-      else if (line) assign(line, key[2], key[3]);
+      } else if (word && key[1].length > wordDash) assign(word, key[2], key[3]);
+      else if (line) {
+        word = null;
+        assign(line, key[2], key[3]);
+      }
     } else return null;
   }
 
